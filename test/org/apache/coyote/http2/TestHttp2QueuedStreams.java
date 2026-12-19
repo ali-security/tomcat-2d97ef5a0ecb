@@ -212,18 +212,12 @@ public class TestHttp2QueuedStreams extends Http2TestBase {
         waitForQueuedStreams(1);
         waitForRetainedStreams(1);
 
-        /*
-         * Once the slots are available the queued work is executed (rather than discarded) and the stream is no longer
-         * retained. Upstream also asserts here that onError() is called once. That requires the StreamProcessor
-         * "waiting" exemption from the replaced-stream early exit in process(), which is added by the CVE-2026-133868
-         * patch rather than this one, so the onError() assertion is not made here.
-         */
         sendSettings(0, false, new SettingValue(4, 65535));
         end = System.nanoTime() + 10_000_000_000L;
-        while (blocked.get() > 0 && System.nanoTime() < end) {
+        while ((blocked.get() > 0 || asyncErrors.get() < 1) && System.nanoTime() < end) {
             Thread.sleep(50);
         }
-        Assert.assertEquals(0, blocked.get());
+        Assert.assertEquals("onError() calls", 1, asyncErrors.get());
         waitForQueuedStreams(0);
         waitForRetainedStreams(0);
     }
